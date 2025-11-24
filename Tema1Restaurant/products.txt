@@ -1,0 +1,43 @@
+Paste Carbonara
+45.50
+450g
+Fel principal
+false
+Apa Plata
+5.00
+500ml
+Bautura
+Pizza Quattro Formaggi
+38.00
+550g
+Pizza
+true
+Suc de portocale
+8.50
+330 ml
+Bautura
+Orez cu legume
+25.00
+300 G
+Fel principal
+true
+Amandina
+15.00
+150g
+Desert
+false
+Cheesecake
+18.00
+200g
+Desert
+true
+Platou grill
+100.50
+1200g
+Fel principal
+false
+Quatro Staggiioni
+40.00
+600g
+Pizza
+false
