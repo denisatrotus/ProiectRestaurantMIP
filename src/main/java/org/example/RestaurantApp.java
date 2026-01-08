@@ -1,5 +1,7 @@
 package org.example;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import javafx.application.Application;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -8,129 +10,190 @@ import javafx.scene.control.*;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser;
 import javafx.stage.Stage;
+
+import java.io.File;
+import java.util.List;
 
 public class RestaurantApp extends Application {
 
-    private Menu menu;
+    private ProductRepository repository;
     private ListView<Product> productListView;
 
-    // Câmpurile formularului
-    private TextField nameField;
-    private TextField categoryField;
-    private TextField priceField;
-    private TextField detailsField; // Pentru Gramaj sau Volum
-    private Label detailsLabel;     // Eticheta care se va schimba (Gramaj/Volum)
+    // Form fields
+    private TextField nameField, categoryField, priceField, detailsField;
+    private Label detailsLabel;
+
+    // NOTA: Nu mai folosim init() pentru conectare, ca sa putem afisa erori vizuale in start()
 
     @Override
-    public void init() {
-        // 1. Încărcăm datele (păstrăm logica existentă)
-        menu = new Menu();
-        // Asigură-te că fișierul products.txt există în folderul proiectului
-        Main.loadProductsFromFile("products.txt", menu);
+    public void stop() {
+        // Închidem conexiunea când se oprește aplicația
+        if (repository != null) {
+            repository.close();
+        }
     }
 
     @Override
     public void start(Stage primaryStage) {
-        primaryStage.setTitle("Restaurant Management System - Iteratia 5");
+        // --- 1. CONECTARE BAZA DE DATE (Critic) ---
+        try {
+            repository = new ProductRepository();
+        } catch (Exception e) {
+            e.printStackTrace(); // Printeaza eroarea si in consola pentru detalii tehnice
 
-        // --- A. Layout Principal (BorderPane) ---
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setTitle("Eroare Fatala Conexiune");
+            alert.setHeaderText("Nu m-am putut conecta la PostgreSQL!");
+            alert.setContentText("Cauza posibila: " + e.getMessage() + "\n\n");
+            alert.showAndWait();
+
+            // Oprim aplicatia daca nu avem baza de date
+            return;
+        }
+
+        primaryStage.setTitle("Restaurant Management System - SQL Edition");
+
         BorderPane root = new BorderPane();
-        root.setPadding(new Insets(10));
 
-        // --- B. Lista din Stânga (ListView) ---
+        // --- 2. MENUBAR ---
+        MenuBar menuBar = new MenuBar();
+
+        // Folosim explicit pachetul JavaFX pentru a evita conflictul cu clasa ta Menu
+        javafx.scene.control.Menu fileMenu = new javafx.scene.control.Menu("File");
+
+        MenuItem importItem = new MenuItem("Import JSON");
+        importItem.setOnAction(e -> handleImport(primaryStage));
+
+        MenuItem exportItem = new MenuItem("Export JSON");
+        exportItem.setOnAction(e -> handleExport(primaryStage));
+
+        fileMenu.getItems().addAll(importItem, exportItem);
+        menuBar.getMenus().add(fileMenu);
+
+        root.setTop(menuBar);
+
+        // --- 3. LISTA (Stanga) ---
         productListView = new ListView<>();
-        // Populăm lista cu produsele din meniu
-        productListView.getItems().addAll(menu.getAllProducts());
+        refreshListFromDB(); // Incarcam datele imediat dupa conectare
 
-        // Configurăm cum arată fiecare celulă (doar numele produsului, conform cerinței)
         productListView.setCellFactory(param -> new ListCell<>() {
             @Override
             protected void updateItem(Product item, boolean empty) {
                 super.updateItem(item, empty);
-                if (empty || item == null) {
-                    setText(null);
-                } else {
-                    setText(item.getName());
-                }
+                setText((empty || item == null) ? null : item.getName());
             }
         });
 
-        // Adăugăm un titlu mic pentru listă
         VBox leftPane = new VBox(5);
-        leftPane.getChildren().addAll(new Label("Lista Produse:"), productListView);
+        leftPane.setPadding(new Insets(10));
+        leftPane.getChildren().addAll(new Label("Produse (DB):"), productListView);
         root.setLeft(leftPane);
 
-        // --- C. Formularul din Centru (GridPane) ---
+        // --- 4. FORMULAR (Centru) ---
         GridPane formPane = new GridPane();
         formPane.setHgap(10);
         formPane.setVgap(10);
         formPane.setPadding(new Insets(20));
-        formPane.setAlignment(Pos.TOP_CENTER); // Centrat sus
+        formPane.setAlignment(Pos.TOP_CENTER);
 
-        // Crearea controalelor
-        nameField = new TextField();
-        nameField.setEditable(false); // Numele nu se editează de obicei
-
-        categoryField = new TextField();
-        categoryField.setEditable(false);
-
+        nameField = new TextField(); nameField.setEditable(false);
+        categoryField = new TextField(); categoryField.setEditable(false);
         priceField = new TextField();
-        // Aici vom permite editarea prețului conform cerinței "editare rapidă"
-
+        detailsField = new TextField(); detailsField.setEditable(false);
         detailsLabel = new Label("Detalii:");
-        detailsField = new TextField();
-        detailsField.setEditable(false);
 
-        // Adăugarea în Grid
-        formPane.add(new Label("Nume:"), 0, 0);
-        formPane.add(nameField, 1, 0);
-
-        formPane.add(new Label("Categorie:"), 0, 1);
-        formPane.add(categoryField, 1, 1);
-
-        formPane.add(new Label("Preț (RON):"), 0, 2);
-        formPane.add(priceField, 1, 2);
-
-        formPane.add(detailsLabel, 0, 3);
-        formPane.add(detailsField, 1, 3);
-
-        // Instrucțiuni
-        Label hintLabel = new Label("Selectează un produs din stânga pentru detalii.");
-        hintLabel.setStyle("-fx-text-fill: gray; -fx-font-style: italic;");
+        formPane.add(new Label("Nume:"), 0, 0); formPane.add(nameField, 1, 0);
+        formPane.add(new Label("Categorie:"), 0, 1); formPane.add(categoryField, 1, 1);
+        formPane.add(new Label("Pret (RON):"), 0, 2); formPane.add(priceField, 1, 2);
+        formPane.add(detailsLabel, 0, 3); formPane.add(detailsField, 1, 3);
 
         VBox centerBox = new VBox(10);
-        centerBox.getChildren().addAll(hintLabel, formPane);
+        centerBox.getChildren().addAll(new Label("Detalii Produs"), formPane);
         centerBox.setAlignment(Pos.TOP_CENTER);
-
         root.setCenter(centerBox);
 
-        // --- D. Reactivitate (Listener) ---
-        // 0.4p - La selectarea unui element, actualizăm formularul
+        // Listener Selectie
         productListView.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
-            if (newVal != null) {
-                updateForm(newVal);
-            }
+            if (newVal != null) updateForm(newVal);
         });
 
-        // Adăugăm un listener pe preț pentru a permite editarea "live" (Opțional dar cerut în scenariu)
+        // Editare Pret (Vizual)
         priceField.textProperty().addListener((obs, oldText, newText) -> {
             Product selected = productListView.getSelectionModel().getSelectedItem();
             if (selected != null) {
                 try {
-                    float newPrice = Float.parseFloat(newText);
-                    // Aici actualizăm obiectul real folosind setter-ul
-                    selected.setPrice(newPrice);
-                } catch (NumberFormatException e) {
-                    // Dacă utilizatorul scrie litere, ignorăm (sau putem face textul roșu)
-                }
+                    selected.setPrice(Float.parseFloat(newText));
+                } catch (NumberFormatException ignored) {}
             }
         });
 
-        // --- E. Scena ---
-        Scene scene = new Scene(root, 700, 400);
+        Scene scene = new Scene(root, 800, 600);
         primaryStage.setScene(scene);
         primaryStage.show();
+    }
+
+    // --- METODE AJUTATOARE ---
+
+    private void refreshListFromDB() {
+        if (repository != null) {
+            List<Product> products = repository.findAll();
+            productListView.getItems().setAll(products);
+        }
+    }
+
+    private void handleImport(Stage stage) {
+        if (repository == null) return;
+
+        FileChooser fileChooser = new FileChooser();
+        fileChooser.setTitle("Import Meniu JSON");
+        fileChooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("JSON Files", "*.json"));
+        File file = fileChooser.showOpenDialog(stage);
+
+        if (file != null) {
+            try {
+                ObjectMapper mapper = new ObjectMapper();
+
+                // Citim lista folosind TypeReference pentru a gestiona polimorfismul
+                List<Product> importedProducts = mapper.readValue(file, new TypeReference<List<Product>>(){});
+
+                repository.saveAll(importedProducts);
+                refreshListFromDB();
+
+                new Alert(Alert.AlertType.INFORMATION, "Import Reusit! S-au adaugat " + importedProducts.size() + " produse.").show();
+
+            } catch (Exception e) {
+                e.printStackTrace();
+                new Alert(Alert.AlertType.ERROR, "Eroare Import: " + e.getMessage()).show();
+            }
+        }
+    }
+
+    private void handleExport(Stage stage) {
+        if (repository == null) return;
+
+        FileChooser fileChooser = new FileChooser();
+        fileChooser.setTitle("Export Meniu JSON");
+        fileChooser.setInitialFileName("menu_export_db.json");
+        File file = fileChooser.showSaveDialog(stage);
+
+        if (file != null) {
+            try {
+                // Luam datele proaspete din DB
+                List<Product> products = repository.findAll();
+
+                // Construim un meniu temporar doar pentru a folosi metoda de export din Main
+                org.example.Menu tempMenu = new org.example.Menu();
+                products.forEach(tempMenu::addProduct);
+
+                Main.exportMenuToJson(tempMenu, file.getAbsolutePath());
+
+                new Alert(Alert.AlertType.INFORMATION, "Export Reusit!").show();
+            } catch (Exception e) {
+                new Alert(Alert.AlertType.ERROR, "Eroare Export: " + e.getMessage()).show();
+            }
+        }
     }
 
     private void updateForm(Product p) {
@@ -138,16 +201,12 @@ public class RestaurantApp extends Application {
         categoryField.setText(p.getCategory());
         priceField.setText(String.valueOf(p.getPrice()));
 
-        // Logică polimorfică pentru afișarea detaliilor (Gramaj vs Volum)
         if (p instanceof Food) {
             detailsLabel.setText("Gramaj (g):");
             detailsField.setText(String.valueOf(((Food) p).getWeight()));
         } else if (p instanceof Drink) {
             detailsLabel.setText("Volum (ml):");
             detailsField.setText(String.valueOf(((Drink) p).getVolume()));
-        } else {
-            detailsLabel.setText("Detalii:");
-            detailsField.setText("-");
         }
     }
 

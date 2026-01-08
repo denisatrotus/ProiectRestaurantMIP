@@ -1,16 +1,23 @@
 package org.example;
 
-public final class Drink extends Product {
-    private final float volume;
+import jakarta.persistence.DiscriminatorValue;
+import jakarta.persistence.Entity;
+
+@Entity
+@DiscriminatorValue("DRINK")
+// AM SCOS "final" -> Hibernate trebuie sa poata extinde clasa
+public class Drink extends Product {
+
+    private float volume;
+
+    protected Drink() { super(); }
 
     public Drink(String category, String name, float price, float volume) {
-        super(category, name, price, false); // Drinks are not vegetarian
+        super(category, name, price, false);
         this.volume = volume;
     }
 
-    public float getVolume() {
-        return volume;
-    }
+    public float getVolume() { return volume; }
 
     @Override
     public String toString() {

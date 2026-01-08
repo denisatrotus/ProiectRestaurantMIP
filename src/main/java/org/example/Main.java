@@ -194,10 +194,18 @@ public class Main {
     public static void exportMenuToJson(Menu menu, String filename) {
         try {
             objectMapper.enable(SerializationFeature.INDENT_OUTPUT);
-            objectMapper.writeValue(new File(filename), menu.getAllProducts());
+
+            // --- SCHIMBAREA ESTE AICI ---
+            // În loc de simplul writeValue, folosim "writerFor" cu TypeReference.
+            // Asta forțează Jackson să respecte adnotările @JsonTypeInfo din clasa Product
+            // chiar și pentru o listă polimorfică.
+            objectMapper.writerFor(new com.fasterxml.jackson.core.type.TypeReference<List<Product>>(){})
+                    .writeValue(new File(filename), menu.getAllProducts());
+
             System.out.println("Meniul a fost exportat cu succes in: " + filename);
         } catch (IOException e) {
             System.err.println("Eroare la exportul meniului: " + e.getMessage());
         }
     }
+
 }
