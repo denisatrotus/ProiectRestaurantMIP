@@ -8,6 +8,10 @@ public final class Drink extends Product {
         this.volume = volume;
     }
 
+    public float getVolume() {
+        return volume;
+    }
+
     @Override
     public String toString() {
         return String.format("%s [%.0fml] - %.2f RON", name, volume, price);

@@ -8,6 +8,10 @@ public sealed class Food extends Product permits Pizza{
         this.weight = weight;
     }
 
+    public float getWeight() {
+        return weight;
+    }
+
     @Override
     public String toString() {
         return String.format("%s [%.0fg] - %.2f RON", name, weight, price);
