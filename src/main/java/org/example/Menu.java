@@ -14,6 +14,10 @@ public class Menu {
         productsByCategory.computeIfAbsent(product.getCategory(), k -> new ArrayList<>()).add(product);
     }
 
+    public List<Product> getProductsByCategory(String category) {
+        return productsByCategory.getOrDefault(category, new ArrayList<>());
+    }
+
     public List<Product> getAllProducts() {
         return productsByCategory.values().stream()
                 .flatMap(List::stream)
