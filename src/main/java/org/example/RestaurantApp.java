@@ -119,13 +119,10 @@ public class RestaurantApp extends Application {
             if (selected != null) {
                 try {
                     float newPrice = Float.parseFloat(newText);
-                    // Deoarece câmpul 'price' în Product nu e setter public,
-                    // nu îl putem modifica direct fără a modifica clasa Product.
-                    // Dar pentru interfață, simulăm că e valid.
-                    // Dacă vrei să salvezi modificarea, va trebui să adăugăm un setter în Product.java
-                    // Momentan doar validăm că e număr.
+                    // Aici actualizăm obiectul real folosind setter-ul
+                    selected.setPrice(newPrice);
                 } catch (NumberFormatException e) {
-                    // Ignorăm textul invalid momentan
+                    // Dacă utilizatorul scrie litere, ignorăm (sau putem face textul roșu)
                 }
             }
         });

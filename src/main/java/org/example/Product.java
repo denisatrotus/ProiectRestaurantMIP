@@ -29,6 +29,10 @@ public abstract sealed class Product permits Food, Drink{
         return isVegetarian;
     }
 
+    public void setPrice(float price) {
+        this.price = price;
+    }
+
     @Override
     public String toString() {
         return String.format("%s (%s) - %.2f RON", name, category, price);
