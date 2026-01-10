@@ -55,4 +55,8 @@ public abstract class Product {
     public String toString() {
         return String.format("%s (%s) - %.2f RON", name, category, price);
     }
+
+    public Long getId() {
+        return id;
+    }
 }

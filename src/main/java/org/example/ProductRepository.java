@@ -15,7 +15,12 @@ public class ProductRepository {
         EntityManager em = emf.createEntityManager();
         try {
             em.getTransaction().begin();
-            em.persist(product);
+            // merge returnează entitatea gestionată, o folosim pe aceea
+            if (product.getId() == null) {
+                em.persist(product);
+            } else {
+                em.merge(product);
+            }
             em.getTransaction().commit();
         } finally {
             em.close();
@@ -31,6 +36,37 @@ public class ProductRepository {
                 em.persist(p);
             }
             em.getTransaction().commit();
+        } finally {
+            em.close();
+        }
+    }
+
+    public void replaceMenu(List<Product> newProducts) {
+        EntityManager em = emf.createEntityManager();
+        try {
+            em.getTransaction().begin();
+
+            // PASUL A: Rupem legătura dintre comenzile vechi și produse
+            // (Setăm product_id = NULL în order_items, ca să nu primim eroare de Foreign Key)
+            em.createQuery("UPDATE OrderItem o SET o.product = NULL").executeUpdate();
+
+            // PASUL B: Acum putem șterge liniștit produsele, pentru că nimic nu mai depinde de ele
+            em.createQuery("DELETE FROM Product").executeUpdate();
+
+            // PASUL C: Inserăm produsele noi
+            for (Product p : newProducts) {
+                // Dacă în JSON ai ID-uri, merge le va folosi.
+                // Dacă vrei ID-uri noi generate de bază, poți face p.setId(null); înainte.
+                em.merge(p);
+            }
+
+            em.getTransaction().commit();
+        } catch (Exception e) {
+            if (em.getTransaction().isActive()) {
+                em.getTransaction().rollback();
+            }
+            e.printStackTrace();
+            throw e;
         } finally {
             em.close();
         }
@@ -66,4 +102,20 @@ public class ProductRepository {
             em.close();
         }
     }
+
+    public void delete(Product product) {
+        EntityManager em = emf.createEntityManager();
+        try {
+            em.getTransaction().begin();
+            // Trebuie să facem "merge" pentru a atașa obiectul dacă nu e în context
+            Product managed = em.find(Product.class, product.getId());
+            if (managed != null) {
+                em.remove(managed);
+            }
+            em.getTransaction().commit();
+        } finally {
+            em.close();
+        }
+    }
+
 }

@@ -10,6 +10,9 @@
         <class>org.example.Product</class>
         <class>org.example.Food</class>
         <class>org.example.Drink</class>
+        <class>org.example.User</class>
+        <class>org.example.RestaurantOrder</class>
+        <class>org.example.OrderItem</class>
 
         <properties>
             <property name="jakarta.persistence.jdbc.driver" value="org.postgresql.Driver"/>
