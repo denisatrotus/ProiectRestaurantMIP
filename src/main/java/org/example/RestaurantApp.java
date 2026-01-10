@@ -147,7 +147,7 @@ public class RestaurantApp extends Application {
         if (repository == null) return;
 
         FileChooser fileChooser = new FileChooser();
-        fileChooser.setTitle("Import Meniu JSON");
+        fileChooser.setTitle("Import Meniu JSON (Cu Înlocuire)");
         fileChooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("JSON Files", "*.json"));
         File file = fileChooser.showOpenDialog(stage);
 
@@ -155,13 +155,19 @@ public class RestaurantApp extends Application {
             try {
                 ObjectMapper mapper = new ObjectMapper();
 
-                // Citim lista folosind TypeReference pentru a gestiona polimorfismul
+                // 1. Citim noile produse din fisier
                 List<Product> importedProducts = mapper.readValue(file, new TypeReference<List<Product>>(){});
 
+                // 2. STERGEM TOT CE ERA INAINTE IN BAZA DE DATE (Evitam duplicatele)
+                repository.deleteAll();
+
+                // 3. Salvam noile produse
                 repository.saveAll(importedProducts);
+
+                // 4. Reimprospatam lista pe ecran
                 refreshListFromDB();
 
-                new Alert(Alert.AlertType.INFORMATION, "Import Reusit! S-au adaugat " + importedProducts.size() + " produse.").show();
+                new Alert(Alert.AlertType.INFORMATION, "Meniul a fost actualizat cu succes!\nTotal produse: " + importedProducts.size()).show();
 
             } catch (Exception e) {
                 e.printStackTrace();

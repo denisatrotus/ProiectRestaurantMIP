@@ -49,4 +49,21 @@ public class ProductRepository {
     public void close() {
         emf.close();
     }
+
+    public void deleteAll() {
+        EntityManager em = emf.createEntityManager();
+        try {
+            em.getTransaction().begin();
+            // Stergem toate inregistrarile din tabelul Product
+            em.createQuery("DELETE FROM Product").executeUpdate();
+            em.getTransaction().commit();
+        } catch (Exception e) {
+            if (em.getTransaction().isActive()) {
+                em.getTransaction().rollback();
+            }
+            e.printStackTrace();
+        } finally {
+            em.close();
+        }
+    }
 }

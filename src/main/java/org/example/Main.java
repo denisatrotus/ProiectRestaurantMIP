@@ -1,5 +1,8 @@
 package org.example;
 
+
+/* SA DAU DELETE INAINTE DE FIECARE IMPORT*/
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import javafx.application.Application; // Necesar pentru referinta la GUI
