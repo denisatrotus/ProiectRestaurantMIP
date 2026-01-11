@@ -2,18 +2,22 @@ package org.example;
 
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
+import javafx.concurrent.Task;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.*;
-import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.GridPane;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.VBox;
+import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
 import javafx.stage.FileChooser;
 
 import java.io.File;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class ManagerView {
     private final RestaurantApp app;
@@ -21,11 +25,10 @@ public class ManagerView {
     private final ProductRepository productRepository;
     private final OrderRepository orderRepository;
 
-    // --- ELEMENTE UI PENTRU MENIU (Global pentru a le accesa in listeneri) ---
     private TableView<Product> menuTable;
     private TextField nameField, priceField, categoryField, detailsField;
     private ComboBox<String> typeCombo;
-    private Product selectedProduct = null; // Produsul selectat curent (pentru editare)
+    private Product selectedProduct = null;
 
     public ManagerView(RestaurantApp app) {
         this.app = app;
@@ -35,370 +38,366 @@ public class ManagerView {
     }
 
     public Parent getView() {
-        TabPane tabPane = new TabPane();
-        tabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        BorderPane root = new BorderPane();
 
-        Tab staffTab = new Tab("Personal", createStaffPane());
-        Tab menuTab = new Tab("Meniu", createMenuPane());
-        Tab offersTab = new Tab("Oferte", createOffersPane());
-        Tab historyTab = new Tab("Istoric Global", createHistoryPane());
+        // Top Bar cu Logout
+        HBox topBar = new HBox(10);
+        topBar.setAlignment(Pos.CENTER_RIGHT);
+        topBar.setPadding(new Insets(10));
+        topBar.setStyle("-fx-background-color: #2c3e50;");
 
-        tabPane.getTabs().addAll(staffTab, menuTab, offersTab, historyTab);
+        Label adminLabel = new Label("ADMIN PANEL");
+        adminLabel.setTextFill(Color.WHITE);
+        adminLabel.setFont(Font.font("Segoe UI", FontWeight.BOLD, 16));
+
+        Region spacer = new Region(); HBox.setHgrow(spacer, Priority.ALWAYS);
 
         Button btnLogout = new Button("Logout");
+        btnLogout.setStyle("-fx-background-color: #e74c3c; -fx-text-fill: white;");
         btnLogout.setOnAction(e -> app.showLogin());
 
-        BorderPane root = new BorderPane();
-        root.setTop(new ToolBar(btnLogout));
+        topBar.getChildren().addAll(adminLabel, spacer, btnLogout);
+        root.setTop(topBar);
+
+        // Tabs
+        TabPane tabPane = new TabPane();
+        tabPane.setStyle("-fx-tab-min-height: 40px; -fx-font-size: 14px;");
+        tabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+
+        tabPane.getTabs().addAll(
+                new Tab("👥 Personal", createStaffPane()),
+                new Tab("🍔 Meniu", createMenuPane()),
+                new Tab("🏷 Oferte", createOffersPane()),
+                new Tab("📜 Istoric Global", createHistoryPane())
+        );
         root.setCenter(tabPane);
 
         return root;
     }
 
-    // --- TAB 1: PERSONAL ---
+    // TAB 1 - PERSONAL
     private VBox createStaffPane() {
-        VBox layout = new VBox(10);
-        layout.setPadding(new Insets(10));
+        VBox layout = new VBox(15);
+        layout.setPadding(new Insets(20));
 
         TableView<User> table = new TableView<>();
-        TableColumn<User, String> userCol = new TableColumn<>("Username");
-        userCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getUsername()));
-
-        TableColumn<User, String> roleCol = new TableColumn<>("Rol");
-        roleCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getRole().toString()));
-
-        table.getColumns().addAll(userCol, roleCol);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        TableColumn<User, String> uCol = new TableColumn<>("Username"); uCol.setCellValueFactory(c->new SimpleStringProperty(c.getValue().getUsername()));
+        TableColumn<User, String> rCol = new TableColumn<>("Rol"); rCol.setCellValueFactory(c->new SimpleStringProperty(c.getValue().getRole().toString()));
+        table.getColumns().addAll(uCol, rCol);
 
         Runnable refresh = () -> table.setItems(FXCollections.observableArrayList(userRepository.findAllWaiters()));
         refresh.run();
 
+        HBox controls = new HBox(10);
         TextField userF = new TextField(); userF.setPromptText("User nou");
         PasswordField passF = new PasswordField(); passF.setPromptText("Parola");
-        Button btnAdd = new Button("Angajează Ospătar");
+        Button btnAdd = new Button("➕ Angajeaza");
+        btnAdd.setStyle("-fx-background-color: #27ae60; -fx-text-fill: white;");
         btnAdd.setOnAction(e -> {
-            if (!userF.getText().isEmpty()) {
+            if(!userF.getText().isEmpty()) {
                 userRepository.save(new User(userF.getText(), passF.getText(), UserRole.WAITER));
-                userF.clear(); passF.clear();
-                refresh.run();
+                userF.clear(); passF.clear(); refresh.run();
             }
         });
 
-        Button btnDel = new Button("Concediază (Șterge)");
-        btnDel.setStyle("-fx-background-color: #dc3545; -fx-text-fill: white;");
+        Button btnDel = new Button("🗑 Concediaza");
+        btnDel.setStyle("-fx-background-color: #c0392b; -fx-text-fill: white;");
         btnDel.setOnAction(e -> {
-            User selected = table.getSelectionModel().getSelectedItem();
-            if (selected != null) {
-                Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-                alert.setTitle("Confirmare critică");
-                alert.setHeaderText("Șterge ospătarul " + selected.getUsername() + "?");
-                alert.setContentText("ATENȚIE: Se va șterge și întreg istoricul comenzilor sale!");
-
-                Optional<ButtonType> result = alert.showAndWait();
-                if (result.isPresent() && result.get() == ButtonType.OK) {
-                    userRepository.deleteUser(selected);
-                    refresh.run();
+            User s = table.getSelectionModel().getSelectedItem();
+            if(s!=null) {
+                Alert a = new Alert(Alert.AlertType.CONFIRMATION); a.setContentText("Sigur stergi?");
+                if(a.showAndWait().orElse(ButtonType.CANCEL)==ButtonType.OK) {
+                    userRepository.deleteUser(s); refresh.run();
                 }
             }
         });
 
-        HBox controls = new HBox(10, userF, passF, btnAdd, btnDel);
-        layout.getChildren().addAll(new Label("Gestiune Ospătari"), table, controls);
+        controls.getChildren().addAll(userF, passF, btnAdd, btnDel);
+        layout.getChildren().addAll(new Label("Gestiune Ospatari"), table, controls);
         return layout;
     }
 
-    // --- TAB 2: MENIU (COMPLET) ---
+    //  TAB 2 - MENIU
     private BorderPane createMenuPane() {
         BorderPane layout = new BorderPane();
         layout.setPadding(new Insets(10));
 
-        // 1. TOOLBAR SUS (Import/Export)
-        Button btnImport = new Button("Import JSON");
-        Button btnExport = new Button("Export JSON");
+        // Toolbar Import/Export
+        HBox tools = new HBox(10);
+        tools.setPadding(new Insets(0,0,10,0));
+        Button btnImp = new Button("Import JSON"); btnImp.setOnAction(e->handleImport());
+        Button btnExp = new Button("Export JSON"); btnExp.setOnAction(e->handleExport());
+        tools.getChildren().addAll(btnImp, btnExp);
+        layout.setTop(tools);
 
-        btnExport.setOnAction(e -> handleExport());
-        btnImport.setOnAction(e -> handleImport());
-
-        ToolBar menuBar = new ToolBar(btnImport, btnExport);
-        layout.setTop(menuBar);
-
-        // 2. TABEL PRODUSE (Centru)
+        // Table
         menuTable = new TableView<>();
-
-        TableColumn<Product, String> nameCol = new TableColumn<>("Nume");
-        nameCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getName()));
-
-        TableColumn<Product, String> catCol = new TableColumn<>("Categorie");
-        catCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getCategory()));
-
-        TableColumn<Product, String> priceCol = new TableColumn<>("Preț");
-        priceCol.setCellValueFactory(c -> new SimpleStringProperty(String.valueOf(c.getValue().getPrice())));
-
-        menuTable.getColumns().addAll(nameCol, catCol, priceCol);
         menuTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
-
-        refreshMenuTable(); // Populare initiala
-
-        // Listener Selectie: Când dai click pe tabel, se populează formularul
-        menuTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
-            if (newVal != null) {
-                populateForm(newVal);
-            }
-        });
-
+        TableColumn<Product,String> nCol = new TableColumn<>("Nume"); nCol.setCellValueFactory(c->new SimpleStringProperty(c.getValue().getName()));
+        TableColumn<Product,String> cCol = new TableColumn<>("Categorie"); cCol.setCellValueFactory(c->new SimpleStringProperty(c.getValue().getCategory()));
+        TableColumn<Product,String> pCol = new TableColumn<>("Preț"); pCol.setCellValueFactory(c->new SimpleStringProperty(String.valueOf(c.getValue().getPrice())));
+        menuTable.getColumns().addAll(nCol, cCol, pCol);
+        refreshMenuTable();
+        menuTable.getSelectionModel().selectedItemProperty().addListener((o,ov,nv)->{if(nv!=null) populateForm(nv);});
         layout.setCenter(menuTable);
 
-        // 3. FORMULAR EDITARE/ADAUGARE (Dreapta)
-        VBox formPanel = new VBox(10);
-        formPanel.setPadding(new Insets(10));
-        formPanel.setPrefWidth(300);
-        formPanel.setStyle("-fx-border-color: #ccc; -fx-border-width: 0 0 0 1;");
+        // Editor Form
+        VBox form = new VBox(10);
+        form.setPadding(new Insets(10)); form.setPrefWidth(280);
+        form.setStyle("-fx-background-color: #f9f9f9; -fx-border-color: #ddd;");
 
-        Label formTitle = new Label("Editor Produs");
-        formTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
-
+        Label lTitle = new Label("Editor Produs"); lTitle.setFont(Font.font(16));
+        typeCombo = new ComboBox<>(); typeCombo.getItems().addAll("FOOD", "DRINK"); typeCombo.setValue("FOOD");
         nameField = new TextField(); nameField.setPromptText("Nume");
         categoryField = new TextField(); categoryField.setPromptText("Categorie");
-        priceField = new TextField(); priceField.setPromptText("Preț");
+        priceField = new TextField(); priceField.setPromptText("Pret");
         detailsField = new TextField(); detailsField.setPromptText("Gramaj/Volum");
 
-        typeCombo = new ComboBox<>();
-        typeCombo.getItems().addAll("FOOD", "DRINK");
-        typeCombo.setValue("FOOD");
+        Button btnSave = new Button("Salveaza"); btnSave.setMaxWidth(Double.MAX_VALUE);
+        btnSave.setStyle("-fx-background-color: #2980b9; -fx-text-fill: white;");
+        btnSave.setOnAction(e->saveProduct());
 
-        // Butoane Formular
-        Button btnSave = new Button("Salvează Produs");
-        btnSave.setStyle("-fx-background-color: #28a745; -fx-text-fill: white;");
-        btnSave.setMaxWidth(Double.MAX_VALUE);
-
-        Button btnDelete = new Button("Șterge Selectat");
-        btnDelete.setStyle("-fx-background-color: #dc3545; -fx-text-fill: white;");
-        btnDelete.setMaxWidth(Double.MAX_VALUE);
-
-        Button btnClear = new Button("Curăță Formular (Produs Nou)");
-        btnClear.setMaxWidth(Double.MAX_VALUE);
-
-        // Actiuni Butoane Formular
-        btnSave.setOnAction(e -> saveProduct());
-
-        btnDelete.setOnAction(e -> {
-            if (selectedProduct != null) {
-                productRepository.delete(selectedProduct);
-                refreshMenuTable();
-                clearForm();
-            } else {
-                new Alert(Alert.AlertType.WARNING, "Selectează un produs pentru a-l șterge!").show();
-            }
+        Button btnDel = new Button("Sterge"); btnDel.setMaxWidth(Double.MAX_VALUE);
+        btnDel.setStyle("-fx-background-color: #c0392b; -fx-text-fill: white;");
+        btnDel.setOnAction(e -> {
+            if(selectedProduct!=null){ productRepository.delete(selectedProduct); refreshMenuTable(); clearForm(); }
         });
 
-        btnClear.setOnAction(e -> clearForm());
+        Button btnNew = new Button("Formular Nou"); btnNew.setMaxWidth(Double.MAX_VALUE);
+        btnNew.setOnAction(e->clearForm());
 
-        // Layout Formular
-        GridPane grid = new GridPane();
-        grid.setVgap(10); grid.setHgap(10);
-        grid.addRow(0, new Label("Tip:"), typeCombo);
-        grid.addRow(1, new Label("Nume:"), nameField);
-        grid.addRow(2, new Label("Categorie:"), categoryField);
-        grid.addRow(3, new Label("Preț:"), priceField);
-        grid.addRow(4, new Label("Detalii:"), detailsField);
-
-        formPanel.getChildren().addAll(formTitle, grid, btnSave, btnDelete, btnClear);
-
-        layout.setRight(formPanel);
-
+        form.getChildren().addAll(lTitle, new Label("Tip"), typeCombo, new Label("Detalii"), nameField, categoryField, priceField, detailsField, new Separator(), btnSave, btnDel, btnNew);
+        layout.setRight(form);
         return layout;
     }
 
-    // --- LOGICĂ MENIU (Helpers) ---
-
-    private void refreshMenuTable() {
-        menuTable.setItems(FXCollections.observableArrayList(productRepository.findAll()));
-    }
-
+    //  Helpers Menu
+    private void refreshMenuTable() { menuTable.setItems(FXCollections.observableArrayList(productRepository.findAll())); }
     private void populateForm(Product p) {
-        selectedProduct = p;
-        nameField.setText(p.getName());
-        categoryField.setText(p.getCategory());
-        priceField.setText(String.valueOf(p.getPrice()));
-
-        if (p instanceof Food) {
-            typeCombo.setValue("FOOD");
-            detailsField.setText(String.valueOf(((Food) p).getWeight()));
-        } else if (p instanceof Drink) {
-            typeCombo.setValue("DRINK");
-            detailsField.setText(String.valueOf(((Drink) p).getVolume()));
-        }
+        selectedProduct=p; nameField.setText(p.getName()); categoryField.setText(p.getCategory()); priceField.setText(String.valueOf(p.getPrice()));
+        if(p instanceof Food) { typeCombo.setValue("FOOD"); detailsField.setText(String.valueOf(((Food)p).getWeight())); }
+        else { typeCombo.setValue("DRINK"); detailsField.setText(String.valueOf(((Drink)p).getVolume())); }
     }
+    private void clearForm() { selectedProduct=null; nameField.clear(); categoryField.clear(); priceField.clear(); detailsField.clear(); menuTable.getSelectionModel().clearSelection(); }
 
-    private void clearForm() {
-        selectedProduct = null;
-        nameField.clear();
-        categoryField.clear();
-        priceField.clear();
-        detailsField.clear();
-        menuTable.getSelectionModel().clearSelection();
-    }
-
+    // Logica Import/Export/Save
     private void saveProduct() {
         try {
-            String name = nameField.getText();
-            String cat = categoryField.getText();
-            // Validare simplă ca să nu crape la parse
-            if (priceField.getText().isEmpty() || detailsField.getText().isEmpty()) {
-                new Alert(Alert.AlertType.WARNING, "Completează toate câmpurile!").show();
+            if (nameField.getText().trim().isEmpty() ||
+                    categoryField.getText().trim().isEmpty() ||
+                    priceField.getText().trim().isEmpty() ||
+                    detailsField.getText().trim().isEmpty()) {
+                new Alert(Alert.AlertType.WARNING, "Completeaza toate campurile!").show();
                 return;
             }
 
-            float price = Float.parseFloat(priceField.getText());
-            float details = Float.parseFloat(detailsField.getText());
-            String type = typeCombo.getValue();
+            String n = nameField.getText().trim();
+            String c = categoryField.getText().trim();
+            float p = Float.parseFloat(priceField.getText().replace(",", ".").trim());
+            float d = Float.parseFloat(detailsField.getText().replace(",", ".").trim());
 
-            Product p;
-            // Creăm obiectul nou
-            if (type.equals("FOOD")) {
-                p = new Food(cat, name, price, details, false);
+            if (p < 0 || d < 0) {
+                new Alert(Alert.AlertType.WARNING, "Pretul nu poate fi negativ!").show();
+                return;
+            }
+
+            Product prod;
+            if (typeCombo.getValue().equals("FOOD")) {
+                prod = new Food(c, n, p, d, false);
             } else {
-                p = new Drink(cat, name, price, details);
+                prod = new Drink(c, n, p, d);
             }
 
-            // --- LOGICA DE UPDATE ---
             if (selectedProduct != null) {
-                // Pasul A: Ștergem produsul vechi din baza de date
-                productRepository.delete(selectedProduct);
+                prod.setId(selectedProduct.getId());
+
+                if (selectedProduct instanceof Food && prod instanceof Food) {
+                    ((Food) prod).setVegetarian(((Food) selectedProduct).isVegetarian());
+                }
             }
 
-            // Pasul B: Salvăm produsul nou (care va primi un ID nou automat)
-            productRepository.save(p);
+            productRepository.save(prod);
 
-            // Pasul C: Refresh la UI și Formular
             refreshMenuTable();
             clearForm();
 
-            new Alert(Alert.AlertType.INFORMATION, "Produs salvat/actualizat!").show();
+            new Alert(Alert.AlertType.INFORMATION, "Produs actualizat cu succes!").show();
 
         } catch (NumberFormatException e) {
-            new Alert(Alert.AlertType.ERROR, "Preț sau Detalii invalide (trebuie numere)!").show();
+            new Alert(Alert.AlertType.ERROR, "Pret sau gramaj invalid!").show();
         } catch (Exception e) {
+            e.printStackTrace();
             new Alert(Alert.AlertType.ERROR, "Eroare la salvare: " + e.getMessage()).show();
         }
     }
 
     private void handleExport() {
         try {
-            // 1. Ne asigurăm că există folderul "exports"
-            File directory = new File("exports");
-            if (!directory.exists()) {
-                directory.mkdirs(); // Crează folderul dacă nu există
-            }
-
-            // 2. Generăm un nume unic folosind data și ora (ex: menu_export_2024-01-10_17-30.json)
-            String timestamp = java.time.LocalDateTime.now()
-                    .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"));
-
-            // Calea completă a fișierului
-            String filename = "exports/menu_export_" + timestamp + ".json";
-
-            // 3. Pregătim datele
-            org.example.Menu m = new org.example.Menu();
-            productRepository.findAll().forEach(m::addProduct);
-
-            // 4. Apelăm funcția de scriere din Main
-            Main.exportMenuToJson(m, filename);
-
-            // 5. Mesaj de confirmare
-            new Alert(Alert.AlertType.INFORMATION, "Export realizat automat în:\n" + filename).show();
-
-        } catch (Exception e) {
-            new Alert(Alert.AlertType.ERROR, "Eroare la export: " + e.getMessage()).show();
-            e.printStackTrace();
-        }
+            File d = new File("exports"); if(!d.exists()) d.mkdirs();
+            String f = "exports/menu_" + java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmm")) + ".json";
+            org.example.Menu m = new org.example.Menu(); productRepository.findAll().forEach(m::addProduct);
+            Main.exportMenuToJson(m, f); new Alert(Alert.AlertType.INFORMATION, "Salvat: " + f).show();
+        } catch(Exception e) { e.printStackTrace(); }
     }
-
     private void handleImport() {
-        FileChooser fileChooser = new FileChooser();
-        fileChooser.setTitle("Import Meniu JSON (Înlocuire Totală)");
-        File file = fileChooser.showOpenDialog(null);
-
-        if (file != null) {
+        FileChooser fc = new FileChooser(); File f = fc.showOpenDialog(null);
+        if(f!=null) {
             try {
-                // 1. Citim lista din JSON
-                com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-                List<Product> products = mapper.readValue(file,
-                        new com.fasterxml.jackson.core.type.TypeReference<List<Product>>(){});
-
-                // 2. Apelăm metoda care ȘTERGE tot și pune lista nouă
-                productRepository.replaceMenu(products);
-
-                // 3. Reîmprospătăm tabelul din interfață
-                refreshMenuTable();
-
-                new Alert(Alert.AlertType.INFORMATION, "Import realizat cu succes!\nMeniul a fost înlocuit complet.").show();
-
-            } catch (Exception e) {
-                e.printStackTrace();
-                new Alert(Alert.AlertType.ERROR, "Eroare import: " + e.getMessage()).show();
-            }
+                List<Product> l = new com.fasterxml.jackson.databind.ObjectMapper().readValue(f, new com.fasterxml.jackson.core.type.TypeReference<List<Product>>(){});
+                productRepository.replaceMenu(l); refreshMenuTable();
+            } catch(Exception e) { new Alert(Alert.AlertType.ERROR, e.getMessage()).show(); }
         }
     }
 
+    //  TAB 3 - OFERTE
+    private ScrollPane createOffersPane() {
 
-    // --- TAB 3: OFERTE ---
-    private VBox createOffersPane() {
-        VBox layout = new VBox(20);
-        layout.setPadding(new Insets(20));
+        ScrollPane scroll = new ScrollPane();
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background-color: transparent;");
 
-        CheckBox chkHappy = new CheckBox("Happy Hour (A doua băutură -50%)");
-        chkHappy.setSelected(OfferService.happyHourActive);
-        chkHappy.setOnAction(e -> OfferService.happyHourActive = chkHappy.isSelected());
+        VBox container = new VBox(30);
+        container.setPadding(new Insets(40));
+        container.setAlignment(Pos.TOP_CENTER);
 
-        CheckBox chkMeal = new CheckBox("Meal Deal (Pizza + Desert -> Desert -25%)");
-        chkMeal.setSelected(OfferService.mealDealActive);
-        chkMeal.setOnAction(e -> OfferService.mealDealActive = chkMeal.isSelected());
+        Label mainTitle = new Label("Oferte");
+        mainTitle.setFont(Font.font("Segoe UI", FontWeight.BOLD, 28));
+        mainTitle.setTextFill(Color.web("#2c3e50"));
 
-        CheckBox chkParty = new CheckBox("Party Pack (4 Pizza -> 1 Gratis)");
-        chkParty.setSelected(OfferService.partyPackActive);
-        chkParty.setOnAction(e -> OfferService.partyPackActive = chkParty.isSelected());
+        Label subTitle = new Label("Activeaza sau dezactiveaza promotiile in timp real. Modificarile se aplica instantaneu pentru toti ospatarii.");
+        subTitle.setFont(Font.font("Segoe UI", 16));
+        subTitle.setTextFill(Color.web("#7f8c8d"));
 
-        layout.getChildren().addAll(new Label("Control Oferte Active"), chkHappy, chkMeal, chkParty);
-        return layout;
+        FlowPane cardsContainer = new FlowPane();
+        cardsContainer.setHgap(30);
+        cardsContainer.setVgap(30);
+        cardsContainer.setAlignment(Pos.CENTER);
+
+        //  1. CARD HAPPY HOUR
+        VBox cardHappy = createOfferCard(
+                "Happy Hour",
+                "A doua bautura are reducere 50%",
+                "🍹",
+                OfferService.happyHourActive,
+                (isActive) -> OfferService.happyHourActive = isActive
+        );
+
+        //  2. CARD MEAL DEAL
+        VBox cardMeal = createOfferCard(
+                "Meal Deal",
+                "Pizza + Desert -> Desert redus 25%",
+                "🍰",
+                OfferService.mealDealActive,
+                (isActive) -> OfferService.mealDealActive = isActive
+        );
+
+        //  3. CARD PARTY PACK
+        VBox cardParty = createOfferCard(
+                "Party Pack",
+                "La 4 Pizza -> 1 este GRATIS",
+                "🍕",
+                OfferService.partyPackActive,
+                (isActive) -> OfferService.partyPackActive = isActive
+        );
+
+        cardsContainer.getChildren().addAll(cardHappy, cardMeal, cardParty);
+
+        container.getChildren().addAll(mainTitle, subTitle, cardsContainer);
+        scroll.setContent(container);
+
+        return scroll;
     }
 
-    // --- TAB 4: ISTORIC ---
-    private VBox createHistoryPane() {
-        VBox layout = new VBox(10);
-        layout.setPadding(new Insets(10));
+    //  HELPER: Generator de Carduri Oferta
+    private VBox createOfferCard(String title, String desc, String icon, boolean isInitiallyActive, java.util.function.Consumer<Boolean> onToggle) {
+        VBox card = new VBox(15);
+        card.setPrefSize(300, 250);
+        card.setPadding(new Insets(25));
+        card.setAlignment(Pos.TOP_LEFT);
 
-        TableView<RestaurantOrder> table = new TableView<>();
+        // Stiluri CSS inline pentru starea Active vs Inactive
+        String styleActive = "-fx-background-color: #e8f8f5; -fx-background-radius: 15; -fx-border-color: #2ecc71; -fx-border-radius: 15; -fx-border-width: 2; -fx-effect: dropshadow(three-pass-box, rgba(46, 204, 113, 0.2), 10, 0, 0, 5);";
+        String styleInactive = "-fx-background-color: white; -fx-background-radius: 15; -fx-border-color: #ecf0f1; -fx-border-radius: 15; -fx-border-width: 2; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.05), 10, 0, 0, 5);";
 
-        // Col 1: ID
-        TableColumn<RestaurantOrder, String> idCol = new TableColumn<>("ID");
-        idCol.setCellValueFactory(c -> new SimpleStringProperty(String.valueOf(c.getValue().getId())));
-        idCol.setPrefWidth(50);
+        // Iconita
+        Label iconLbl = new Label(icon);
+        iconLbl.setStyle("-fx-font-size: 48px;");
 
-        // Col 2: Masa
-        TableColumn<RestaurantOrder, String> tableCol = new TableColumn<>("Masa");
-        tableCol.setCellValueFactory(c -> new SimpleStringProperty(String.valueOf(c.getValue().getTableNumber())));
+        // Titlu
+        Label titleLbl = new Label(title);
+        titleLbl.setFont(Font.font("Segoe UI", FontWeight.BOLD, 22));
+        titleLbl.setTextFill(Color.web("#2c3e50"));
 
-        // Col 3: Ospatar
-        TableColumn<RestaurantOrder, String> waiterCol = new TableColumn<>("Ospătar");
-        waiterCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getUser().getUsername()));
+        // Descriere
+        Label descLbl = new Label(desc);
+        descLbl.setWrapText(true);
+        descLbl.setFont(Font.font("Segoe UI", 14));
+        descLbl.setTextFill(Color.web("#7f8c8d"));
+        descLbl.setPrefHeight(60); // Spatiu fix pt text
 
-        // Col 4: PRODUSE (Aici apare lista detaliată)
-        TableColumn<RestaurantOrder, String> productsCol = new TableColumn<>("Produse Comandate");
-        productsCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getProductsSummary()));
-        productsCol.setPrefWidth(400); // Lățime generoasă
+        // Toggle Switch (facut dintr-un ToggleButton)
+        ToggleButton toggle = new ToggleButton(isInitiallyActive ? "ACTIV" : "INACTIV");
+        toggle.setSelected(isInitiallyActive);
+        toggle.setPrefWidth(120);
 
-        // Col 5: Total
-        TableColumn<RestaurantOrder, String> totalCol = new TableColumn<>("Total");
-        totalCol.setCellValueFactory(c -> new SimpleStringProperty(String.format("%.2f RON", c.getValue().getFinalTotal())));
+        // Stil initial
+        card.setStyle(isInitiallyActive ? styleActive : styleInactive);
+        styleToggle(toggle, isInitiallyActive);
 
-        table.getColumns().addAll(idCol, tableCol, waiterCol, productsCol, totalCol);
-        table.setItems(FXCollections.observableArrayList(orderRepository.findAll()));
+        // Logica la Click
+        toggle.setOnAction(e -> {
+            boolean active = toggle.isSelected();
+            toggle.setText(active ? "ACTIV" : "INACTIV");
+            card.setStyle(active ? styleActive : styleInactive); // Schimba culoarea cardului
+            styleToggle(toggle, active); // Schimba culoarea butonului
+            onToggle.accept(active); // Actualizeaza OfferService
+        });
 
-        Button btnRefresh = new Button("Reîncarcă Istoric");
-        btnRefresh.setOnAction(e -> table.setItems(FXCollections.observableArrayList(orderRepository.findAll())));
+        // Spacer ca sa impinga butonul jos
+        Region spacer = new Region();
+        VBox.setVgrow(spacer, Priority.ALWAYS);
 
-        layout.getChildren().addAll(btnRefresh, table);
-        return layout;
+        card.getChildren().addAll(iconLbl, titleLbl, descLbl, spacer, toggle);
+        return card;
+    }
+
+    private void styleToggle(ToggleButton btn, boolean active) {
+        if (active) {
+            btn.setStyle("-fx-background-color: #2ecc71; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 20; -fx-cursor: hand;");
+        } else {
+            btn.setStyle("-fx-background-color: #bdc3c7; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 20; -fx-cursor: hand;");
+        }
+    }
+
+    //  TAB 4: ISTORIC
+    private StackPane createHistoryPane() {
+        StackPane root = new StackPane(); root.setPadding(new Insets(10));
+        TableView<RestaurantOrder> t = new TableView<>();
+
+        TableColumn<RestaurantOrder,String> c1 = new TableColumn<>("ID"); c1.setCellValueFactory(c->new SimpleStringProperty(String.valueOf(c.getValue().getId())));
+        TableColumn<RestaurantOrder,String> c2 = new TableColumn<>("Masa"); c2.setCellValueFactory(c->new SimpleStringProperty(String.valueOf(c.getValue().getTableNumber())));
+        TableColumn<RestaurantOrder,String> c3 = new TableColumn<>("Ospatar"); c3.setCellValueFactory(c->new SimpleStringProperty(c.getValue().getUser().getUsername()));
+        TableColumn<RestaurantOrder,String> c4 = new TableColumn<>("Produse"); c4.setCellValueFactory(c->new SimpleStringProperty(c.getValue().getProductsSummary())); c4.setPrefWidth(400);
+        TableColumn<RestaurantOrder,String> c5 = new TableColumn<>("Total"); c5.setCellValueFactory(c->new SimpleStringProperty(String.format("%.2f", c.getValue().getFinalTotal())));
+
+        t.getColumns().addAll(c1, c2, c3, c4, c5);
+
+        ProgressIndicator spin = new ProgressIndicator(); spin.setMaxSize(50,50); spin.setVisible(false);
+        Button btn = new Button("Reincarca");
+        btn.setOnAction(e->loadHistory(t, spin));
+
+        VBox vbox = new VBox(10, btn, t);
+        root.getChildren().addAll(vbox, spin);
+        loadHistory(t, spin); // Auto load
+        return root;
+    }
+
+    private void loadHistory(TableView<RestaurantOrder> t, ProgressIndicator spin) {
+        Task<List<RestaurantOrder>> task = new Task<>(){ @Override protected List<RestaurantOrder> call() throws Exception { return orderRepository.findAll(); }};
+        spin.visibleProperty().bind(task.runningProperty());
+        t.disableProperty().bind(task.runningProperty());
+        task.setOnSucceeded(e->t.setItems(FXCollections.observableArrayList(task.getValue())));
+        Executors.newSingleThreadExecutor().submit(task);
     }
 }

@@ -5,7 +5,7 @@ import jakarta.persistence.Entity;
 
 @Entity
 @DiscriminatorValue("FOOD")
-// AM SCOS "sealed", "final" si "permits"
+
 public class Food extends Product {
 
     protected float weight;

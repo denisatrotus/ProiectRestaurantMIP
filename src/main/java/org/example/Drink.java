@@ -5,7 +5,7 @@ import jakarta.persistence.Entity;
 
 @Entity
 @DiscriminatorValue("DRINK")
-// AM SCOS "final" -> Hibernate trebuie sa poata extinde clasa
+
 public class Drink extends Product {
 
     private float volume;

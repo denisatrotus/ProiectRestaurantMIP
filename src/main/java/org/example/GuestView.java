@@ -17,188 +17,174 @@ public class GuestView {
     private final RestaurantApp app;
     private final ProductRepository productRepository;
 
-    // UI Elements
     private TableView<Product> table;
-    private List<Product> allProducts; // Lista completa din memorie (sursa pentru stream)
+    private List<Product> allProducts;
 
-    // Filters
     private TextField searchField;
     private ComboBox<String> typeCombo;
     private CheckBox vegCheck;
     private TextField minPriceField, maxPriceField;
 
-    // Details Panel
     private Label detailName, detailPrice, detailDesc, detailExtra;
 
     public GuestView(RestaurantApp app, ProductRepository productRepository) {
         this.app = app;
         this.productRepository = productRepository;
-        // Incarcam datele o singura data
         this.allProducts = productRepository.findAll();
     }
 
+    /// DESIGN
+
     public Parent getView() {
         BorderPane root = new BorderPane();
-        root.setPadding(new Insets(15));
+        root.setStyle("-fx-background-color: #f4f6f7;");
 
-        // --- TOP: Header & Filters ---
-        VBox topContainer = new VBox(10);
-
-        // Header cu buton Back
-        HBox header = new HBox(10);
+        HBox header = new HBox(15);
         header.setAlignment(Pos.CENTER_LEFT);
-        Button btnBack = new Button("← Înapoi");
-        btnBack.setOnAction(e -> app.showLogin());
-        Label title = new Label("Meniu Restaurant");
-        title.setFont(Font.font("Arial", FontWeight.BOLD, 20));
-        header.getChildren().addAll(btnBack, title);
+        header.setPadding(new Insets(15, 20, 15, 20));
+        header.setStyle("-fx-background-color: #2c3e50;");
 
-        // Filtre
+        Button btnBack = new Button("← Inapoi");
+        btnBack.setStyle("-fx-background-color: transparent; -fx-text-fill: white; -fx-border-color: white; -fx-border-radius: 3; -fx-cursor: hand;");
+        btnBack.setOnAction(e -> app.showLogin());
+
+        Label title = new Label("Meniul Restaurantului");
+        title.setFont(Font.font("Segoe UI", FontWeight.BOLD, 22));
+        title.setTextFill(Color.WHITE);
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        header.getChildren().addAll(btnBack, spacer, title);
+        root.setTop(header);
+
         HBox filters = new HBox(15);
         filters.setAlignment(Pos.CENTER_LEFT);
-        filters.setPadding(new Insets(10));
-        filters.setStyle("-fx-background-color: #e9ecef; -fx-background-radius: 5;");
+        filters.setPadding(new Insets(15));
+        filters.setStyle("-fx-background-color: white; -fx-effect: dropshadow(one-pass-box, rgba(0,0,0,0.1), 5, 0, 0, 2);");
 
         searchField = new TextField();
-        searchField.setPromptText("Caută produs...");
+        searchField.setPromptText("Cauta produs...");
+        searchField.setPrefWidth(200);
 
         typeCombo = new ComboBox<>();
-        typeCombo.getItems().addAll("Toate", "Mâncare", "Băutură");
+        typeCombo.getItems().addAll("Toate", "Mancare", "Bautura");
         typeCombo.setValue("Toate");
 
-        vegCheck = new CheckBox("Doar Vegetarian");
+        vegCheck = new CheckBox("Vegetarian");
 
-        minPriceField = new TextField();
-        minPriceField.setPromptText("Min RON");
-        minPriceField.setPrefWidth(70);
+        minPriceField = new TextField(); minPriceField.setPromptText("Min"); minPriceField.setPrefWidth(60);
+        maxPriceField = new TextField(); maxPriceField.setPromptText("Max"); maxPriceField.setPrefWidth(60);
 
-        maxPriceField = new TextField();
-        maxPriceField.setPromptText("Max RON");
-        maxPriceField.setPrefWidth(70);
-
-        Button btnFilter = new Button("Aplică Filtre");
+        Button btnFilter = new Button("Aplica Filtre");
+        btnFilter.setStyle("-fx-background-color: #34495e; -fx-text-fill: white; -fx-cursor: hand;");
         btnFilter.setOnAction(e -> applyFilters());
 
-        // Adaugam filtrele pe bara
-        filters.getChildren().addAll(
-                new Label("Caută:"), searchField,
-                new Label("Tip:"), typeCombo,
-                vegCheck,
-                new Label("Preț:"), minPriceField, new Label("-"), maxPriceField,
-                btnFilter
-        );
+        filters.getChildren().addAll(new Label("Cauta:"), searchField, new Separator(javafx.geometry.Orientation.VERTICAL),
+                new Label("Tip:"), typeCombo, vegCheck, new Separator(javafx.geometry.Orientation.VERTICAL),
+                new Label("Pret:"), minPriceField, new Label("-"), maxPriceField, btnFilter);
 
-        topContainer.getChildren().addAll(header, filters);
-        root.setTop(topContainer);
+        VBox centerBox = new VBox(0);
+        centerBox.getChildren().add(filters);
 
-        // --- CENTER: Tabel Produse ---
         table = new TableView<>();
+        styleTable(table);
 
-        TableColumn<Product, String> nameCol = new TableColumn<>("Nume");
+        TableColumn<Product, String> nameCol = new TableColumn<>("Produs");
         nameCol.setCellValueFactory(cell -> new javafx.beans.property.SimpleStringProperty(cell.getValue().getName()));
 
         TableColumn<Product, String> catCol = new TableColumn<>("Categorie");
         catCol.setCellValueFactory(cell -> new javafx.beans.property.SimpleStringProperty(cell.getValue().getCategory()));
 
-        TableColumn<Product, String> priceCol = new TableColumn<>("Preț");
+        TableColumn<Product, String> priceCol = new TableColumn<>("Pret");
         priceCol.setCellValueFactory(cell -> new javafx.beans.property.SimpleStringProperty(String.format("%.2f RON", cell.getValue().getPrice())));
+        priceCol.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: bold;");
 
         table.getColumns().addAll(nameCol, catCol, priceCol);
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
-
-        // Populare initiala
         table.setItems(FXCollections.observableArrayList(allProducts));
-
-        // Listener Selectie
         table.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> showDetails(newVal));
 
-        root.setCenter(table);
+        VBox.setVgrow(table, Priority.ALWAYS);
+        centerBox.getChildren().add(table);
+        root.setCenter(centerBox);
 
-        // --- RIGHT: Detalii Produs ---
-        VBox detailsPane = new VBox(15);
-        detailsPane.setPrefWidth(250);
-        detailsPane.setPadding(new Insets(10));
-        detailsPane.setStyle("-fx-border-color: #ccc; -fx-border-width: 0 0 0 1;");
+        VBox detailsPane = new VBox(20);
+        detailsPane.setPrefWidth(300);
+        detailsPane.setPadding(new Insets(30));
+        detailsPane.setStyle("-fx-background-color: white; -fx-border-color: #ecf0f1; -fx-border-width: 0 0 0 1;");
         detailsPane.setAlignment(Pos.TOP_CENTER);
 
-        Label lblDetTitle = new Label("Detalii Produs");
-        lblDetTitle.setFont(Font.font("Arial", FontWeight.BOLD, 16));
+        Label lblDetTitle = new Label("Detalii Selectie");
+        lblDetTitle.setFont(Font.font("Segoe UI", FontWeight.BOLD, 18));
+        lblDetTitle.setTextFill(Color.web("#7f8c8d"));
 
-        detailName = new Label("-");
-        detailName.setFont(Font.font("Arial", 14));
+        detailName = new Label("Selecteaza un produs");
+        detailName.setFont(Font.font("Segoe UI", FontWeight.BOLD, 22));
+        detailName.setWrapText(true);
+        detailName.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
 
-        detailPrice = new Label("-");
-        detailPrice.setTextFill(Color.GREEN);
+        detailPrice = new Label("");
+        detailPrice.setFont(Font.font("Segoe UI", 24));
+        detailPrice.setTextFill(Color.web("#27ae60"));
 
-        detailDesc = new Label();
-        detailDesc.setWrapText(true);
+        detailExtra = new Label();
+        detailExtra.setStyle("-fx-font-size: 14px; -fx-text-fill: #555;");
 
-        detailExtra = new Label(); // Gramaj sau Volum
+        StackPane iconPlaceholder = new StackPane();
+        iconPlaceholder.setPrefSize(100, 100);
+        iconPlaceholder.setMaxSize(100, 100);
+        iconPlaceholder.setStyle("-fx-background-color: #ecf0f1; -fx-background-radius: 50;");
+        Label iconLabel = new Label("🍽");
+        iconLabel.setStyle("-fx-font-size: 40px;");
+        iconPlaceholder.getChildren().add(iconLabel);
 
-        detailsPane.getChildren().addAll(lblDetTitle, detailName, detailPrice, new Separator(), detailExtra, detailDesc);
+        detailsPane.getChildren().addAll(lblDetTitle, iconPlaceholder, detailName, detailPrice, new Separator(), detailExtra);
         root.setRight(detailsPane);
 
         return root;
     }
 
-    // --- LOGICA DE FILTRARE (STREAMS API) ---
+    private void styleTable(TableView<?> tv) {
+        tv.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        tv.setStyle("-fx-font-size: 14px; -fx-selection-bar: #d6eaf8; -fx-selection-bar-non-focused: #d6eaf8; -fx-selection-bar-text: black;");
+    }
+
+
+    ///  LOGICA
+    ///
     private void applyFilters() {
         String searchText = searchField.getText().toLowerCase().trim();
         String selectedType = typeCombo.getValue();
         boolean onlyVeg = vegCheck.isSelected();
-
-        // Parsare preturi (cu tratare erori)
-        double minPrice = 0;
-        double maxPrice = Double.MAX_VALUE;
+        double minPrice = 0, maxPrice = Double.MAX_VALUE;
         try {
             if (!minPriceField.getText().isEmpty()) minPrice = Double.parseDouble(minPriceField.getText());
             if (!maxPriceField.getText().isEmpty()) maxPrice = Double.parseDouble(maxPriceField.getText());
-        } catch (NumberFormatException e) {
-            // Ignoram valorile invalide
-        }
+        } catch (NumberFormatException ignored) {}
 
-        final double finalMin = minPrice;
-        final double finalMax = maxPrice;
-
+        final double fMin = minPrice, fMax = maxPrice;
         List<Product> filtered = allProducts.stream()
-                // 1. Filtrare Tip
                 .filter(p -> {
                     if ("Toate".equals(selectedType)) return true;
-                    if ("Mâncare".equals(selectedType)) return p instanceof Food;
-                    if ("Băutură".equals(selectedType)) return p instanceof Drink;
-                    return true;
+                    if ("Mancare".equals(selectedType)) return p instanceof Food;
+                    return p instanceof Drink;
                 })
-                // 2. Filtrare Vegetarian
                 .filter(p -> !onlyVeg || p.isVegetarian())
-                // 3. Filtrare Pret
-                .filter(p -> p.getPrice() >= finalMin && p.getPrice() <= finalMax)
-                // 4. Cautare Nume (Optional usage inspired check)
-                .filter(p -> {
-                    if (searchText.isEmpty()) return true;
-                    return p.getName().toLowerCase().contains(searchText);
-                })
+                .filter(p -> p.getPrice() >= fMin && p.getPrice() <= fMax)
+                .filter(p -> searchText.isEmpty() || p.getName().toLowerCase().contains(searchText))
                 .collect(Collectors.toList());
-
         table.setItems(FXCollections.observableArrayList(filtered));
     }
 
     private void showDetails(Product p) {
-        if (p == null) {
-            detailName.setText("-");
-            detailPrice.setText("-");
-            detailExtra.setText("");
-            return;
-        }
-
+        if (p == null) return;
         detailName.setText(p.getName());
         detailPrice.setText(String.format("%.2f RON", p.getPrice()));
-
         if (p instanceof Food) {
             Food f = (Food) p;
-            detailExtra.setText("Gramaj: " + f.getWeight() + "g" + (f.isVegetarian() ? "\n(Vegetarian)" : ""));
+            detailExtra.setText("Gramaj: " + f.getWeight() + "g" + (f.isVegetarian() ? "\n🌿 Vegetarian" : ""));
         } else if (p instanceof Drink) {
-            Drink d = (Drink) p;
-            detailExtra.setText("Volum: " + d.getVolume() + "ml");
+            detailExtra.setText("Volum: " + ((Drink) p).getVolume() + "ml");
         }
     }
 }

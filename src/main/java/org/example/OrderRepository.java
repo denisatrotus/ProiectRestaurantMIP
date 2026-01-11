@@ -28,6 +28,12 @@ public class OrderRepository {
     }
 
     public List<RestaurantOrder> findAll() {
+        try {
+            Thread.sleep(1500); // 1.5 secunde pauza
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
+
         EntityManager em = emf.createEntityManager();
         try {
             return em.createQuery("SELECT o FROM RestaurantOrder o", RestaurantOrder.class).getResultList();

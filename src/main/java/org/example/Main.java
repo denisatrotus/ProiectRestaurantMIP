@@ -18,7 +18,6 @@ public class Main {
     private static final ObjectMapper objectMapper = new ObjectMapper();
 
     public static void main(String[] args) {
-        // --- PASUL 0: Încărcare Configurare (Comun pentru ambele moduri) ---
         String restaurantName = "Restaurant Default";
         try {
             File configFile = new File("config.json");
@@ -26,34 +25,35 @@ public class Main {
                 AppConfig config = objectMapper.readValue(configFile, AppConfig.class);
                 restaurantName = config.getRestaurantName();
                 Order.globalVatRate = config.getVatRate() / 100.0f;
-                System.out.println("Configurare încărcată: " + restaurantName + " (TVA: " + config.getVatRate() + "%)");
+                System.out.println("Configurare încarcata: " + restaurantName + " (TVA: " + config.getVatRate() + "%)");
             }
         } catch (Exception e) {
-            System.err.println("Atentie: Se folosește configurarea default.");
+            System.err.println("Atentie: Se foloseste configurarea default.");
         }
 
-        // --- PASUL 1: Selector Mod Rulare ---
+        RestaurantApp.main(args);
+
+        /// SELECTARE MOD RULARE - CONSOLA SI GRAFIC
+        /* System.out.println("\n==========================================");
         Scanner scanner = new Scanner(System.in);
-        System.out.println("\n==========================================");
         System.out.println("   BINE AI VENIT LA " + restaurantName.toUpperCase());
         System.out.println("==========================================");
         System.out.println("1. Mod CONSOLA");
         System.out.println("2. Mod GRAFIC");
         System.out.print("Alege modul de rulare (1 sau 2): ");
 
-        String choice = scanner.nextLine().trim();
+       // String choice = scanner.nextLine().trim();
 
-        if (choice.equals("2")) {
-            // Lansam Interfata Grafica
-            System.out.println("Se porneste interfata grafica...");
-            RestaurantApp.main(args);
-        } else {
+       // if (choice.equals("2")) {
+            //// Lansam Interfata Grafica
+          //  System.out.println("Se porneste interfata grafica...");
+           // RestaurantApp.main(args);
+       // } else {
             // Lansam Modul Consola (Logica ta originala)
-            runConsoleMode(restaurantName);
-        }
+         //   runConsoleMode(restaurantName);
+       // } */
     }
 
-    // --- LOGICA ORIGINALA DIN ITERATIILE 1-4 ---
     public static void runConsoleMode(String restaurantName) {
         Scanner scanner = new Scanner(System.in);
         Menu meniu = new Menu();
@@ -158,8 +158,6 @@ public class Main {
             }
         }
     }
-
-    // --- METODE AUXILIARE (Păstrate exact cum erau) ---
 
     public static void loadProductsFromFile(String filename, Menu meniu) {
         try (Scanner fileScanner = new Scanner(new File(filename))) {

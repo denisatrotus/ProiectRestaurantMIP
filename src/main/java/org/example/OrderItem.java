@@ -13,7 +13,6 @@ public class OrderItem {
     @JoinColumn(name = "order_id")
     private RestaurantOrder order;
 
-    // Relația cu produsul (poate deveni NULL dacă ștergem produsul din meniu)
     @ManyToOne
     @JoinColumn(name = "product_id", nullable = true)
     private Product product;
@@ -21,7 +20,6 @@ public class OrderItem {
     private int quantity;
     private float priceAtOrderTime;
 
-    // --- SNAPSHOT: Salvăm numele aici ca să reziste după ștergerea produsului ---
     @Column(name = "saved_product_name")
     private String savedProductName;
 
@@ -30,17 +28,17 @@ public class OrderItem {
 
     public OrderItem() {}
 
-    // Constructor normal
+
     public OrderItem(Product product, int quantity) {
         this.product = product;
         this.quantity = quantity;
         this.priceAtOrderTime = product.getPrice();
         this.isDiscountLine = false;
-        // SALVĂM NUMELE CA TEXT (Snapshot)
+
         this.savedProductName = product.getName();
     }
 
-    // Constructor pentru reduceri
+
     public OrderItem(String reason, float negativeValue) {
         this.product = null;
         this.quantity = 1;
@@ -56,11 +54,10 @@ public class OrderItem {
 
     @Override
     public String toString() {
-        // Dacă e reducere
+
         if (isDiscountLine) return discountReason + ": " + getLineTotal() + " RON";
 
-        // Dacă e produs normal, afișăm numele salvat (chiar dacă produsul a fost șters)
-        String nameDisplay = (savedProductName != null) ? savedProductName : "Produs Șters";
+        String nameDisplay = (savedProductName != null) ? savedProductName : "Produs Sters";
 
         return nameDisplay + " x" + quantity + ": " + getLineTotal() + " RON";
     }

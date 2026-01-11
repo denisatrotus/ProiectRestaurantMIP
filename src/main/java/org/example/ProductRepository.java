@@ -15,7 +15,6 @@ public class ProductRepository {
         EntityManager em = emf.createEntityManager();
         try {
             em.getTransaction().begin();
-            // merge returnează entitatea gestionată, o folosim pe aceea
             if (product.getId() == null) {
                 em.persist(product);
             } else {
@@ -27,7 +26,6 @@ public class ProductRepository {
         }
     }
 
-    // Metoda pentru a salva o listă întreagă (pentru Import JSON)
     public void saveAll(List<Product> products) {
         EntityManager em = emf.createEntityManager();
         try {
@@ -46,17 +44,11 @@ public class ProductRepository {
         try {
             em.getTransaction().begin();
 
-            // PASUL A: Rupem legătura dintre comenzile vechi și produse
-            // (Setăm product_id = NULL în order_items, ca să nu primim eroare de Foreign Key)
             em.createQuery("UPDATE OrderItem o SET o.product = NULL").executeUpdate();
 
-            // PASUL B: Acum putem șterge liniștit produsele, pentru că nimic nu mai depinde de ele
             em.createQuery("DELETE FROM Product").executeUpdate();
 
-            // PASUL C: Inserăm produsele noi
             for (Product p : newProducts) {
-                // Dacă în JSON ai ID-uri, merge le va folosi.
-                // Dacă vrei ID-uri noi generate de bază, poți face p.setId(null); înainte.
                 em.merge(p);
             }
 
@@ -75,7 +67,6 @@ public class ProductRepository {
     public List<Product> findAll() {
         EntityManager em = emf.createEntityManager();
         try {
-            // JPQL Query
             return em.createQuery("SELECT p FROM Product p", Product.class).getResultList();
         } finally {
             em.close();
@@ -90,7 +81,6 @@ public class ProductRepository {
         EntityManager em = emf.createEntityManager();
         try {
             em.getTransaction().begin();
-            // Stergem toate inregistrarile din tabelul Product
             em.createQuery("DELETE FROM Product").executeUpdate();
             em.getTransaction().commit();
         } catch (Exception e) {
@@ -107,7 +97,6 @@ public class ProductRepository {
         EntityManager em = emf.createEntityManager();
         try {
             em.getTransaction().begin();
-            // Trebuie să facem "merge" pentru a atașa obiectul dacă nu e în context
             Product managed = em.find(Product.class, product.getId());
             if (managed != null) {
                 em.remove(managed);

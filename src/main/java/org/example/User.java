@@ -20,8 +20,6 @@ public class User {
     @Enumerated(EnumType.STRING)
     private UserRole role;
 
-    // Relatia One-to-Many: Un ospatar are multe comenzi
-    // CascadeType.ALL + orphanRemoval = Stergerea ospatarului sterge comenzile (Cerinta Manager)
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<RestaurantOrder> orders = new ArrayList<>();
 

@@ -15,7 +15,6 @@ public class RestaurantOrder {
     private int tableNumber;
     private LocalDateTime orderTime;
 
-    // Total calculat final (dupa reduceri)
     private float finalTotal;
 
     @ManyToOne
@@ -53,15 +52,12 @@ public class RestaurantOrder {
     public void setFinalTotal(float finalTotal) { this.finalTotal = finalTotal; }
 
     public String getProductsSummary() {
-        if (items == null || items.isEmpty()) return "Fără produse";
+        if (items == null || items.isEmpty()) return "Fara produse";
 
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < items.size(); i++) {
             OrderItem item = items.get(i);
-            // Folosim toString-ul din OrderItem care gestionează și produsele șterse (Snapshot)
             sb.append(item.toString());
-
-            // Adăugăm virgulă între produse, dar nu și la final
             if (i < items.size() - 1) {
                 sb.append(", ");
             }

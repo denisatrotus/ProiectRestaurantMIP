@@ -1,0 +1,97 @@
+[ {
+  "type" : "food",
+  "id" : 69,
+  "category" : "Pizza",
+  "name" : "Pizza Quatro Staggiioni",
+  "price" : 40.0,
+  "weight" : 600.0,
+  "vegetarian" : false
+}, {
+  "type" : "food",
+  "id" : 68,
+  "category" : "Pizza",
+  "name" : "Pizza Quattro Formaggi",
+  "price" : 38.0,
+  "weight" : 550.0,
+  "vegetarian" : true
+}, {
+  "type" : "food",
+  "id" : 81,
+  "category" : "Garnitura",
+  "name" : "Orez cu legume",
+  "price" : 26.0,
+  "weight" : 300.0,
+  "vegetarian" : false
+}, {
+  "type" : "food",
+  "id" : 70,
+  "category" : "Fel principal",
+  "name" : "Paste Carbonara",
+  "price" : 45.5,
+  "weight" : 450.0,
+  "vegetarian" : false
+}, {
+  "type" : "food",
+  "id" : 72,
+  "category" : "Fel principal",
+  "name" : "Platou grill",
+  "price" : 100.5,
+  "weight" : 1200.0,
+  "vegetarian" : false
+}, {
+  "type" : "food",
+  "id" : 80,
+  "category" : "Fel principal",
+  "name" : "Snitel de pui",
+  "price" : 28.0,
+  "weight" : 300.0,
+  "vegetarian" : false
+}, {
+  "type" : "food",
+  "id" : 82,
+  "category" : "Fel principal",
+  "name" : "Snitel de porc",
+  "price" : 28.0,
+  "weight" : 300.0,
+  "vegetarian" : false
+}, {
+  "type" : "food",
+  "id" : 73,
+  "category" : "Desert",
+  "name" : "Cheesecake",
+  "price" : 20.0,
+  "weight" : 200.0,
+  "vegetarian" : false
+}, {
+  "type" : "food",
+  "id" : 74,
+  "category" : "Desert",
+  "name" : "Amandina",
+  "price" : 15.0,
+  "weight" : 150.0,
+  "vegetarian" : false
+}, {
+  "type" : "food",
+  "id" : 75,
+  "category" : "Burgeri",
+  "name" : "Burger BlackAngus",
+  "price" : 50.0,
+  "weight" : 450.0,
+  "vegetarian" : false
+}, {
+  "type" : "drink",
+  "id" : 76,
+  "category" : "Bautura",
+  "name" : "Apa Plata",
+  "price" : 5.0,
+  "volume" : 500.0,
+  "vegetarian" : false
+}, {
+  "type" : "drink",
+  "id" : 78,
+  "category" : "Bautura",
+  "name" : "Suc Portocale",
+  "price" : 15.0,
+  "volume" : 350.0,
+  "vegetarian" : false
+} ]

@@ -51,10 +51,9 @@ public class UserRepository {
         EntityManager em = emf.createEntityManager();
         try {
             em.getTransaction().begin();
-            // Folosim merge pentru a atasa entitatea daca e detasata
             User managedUser = em.find(User.class, user.getId());
             if (managedUser != null) {
-                em.remove(managedUser); // Asta va sterge si comenzile (CascadeType.ALL)
+                em.remove(managedUser);
             }
             em.getTransaction().commit();
         } finally {

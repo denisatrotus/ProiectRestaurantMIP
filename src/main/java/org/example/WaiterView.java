@@ -8,6 +8,7 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.stage.Stage;
@@ -22,12 +23,8 @@ public class WaiterView {
     private final OrderRepository orderRepository;
     private final OfferService offerService;
 
-    // State
     private int selectedTable = 1;
-    // Lista de date (obiectele reale)
     private ObservableList<OrderItem> currentCart = FXCollections.observableArrayList();
-
-    // Elemente UI care trebuie actualizate
     private Label totalLabel;
     private ListView<String> cartListView;
 
@@ -41,216 +38,170 @@ public class WaiterView {
 
     public Parent getView() {
         BorderPane root = new BorderPane();
-        root.setPadding(new Insets(10));
+        root.setStyle("-fx-background-color: #ecf0f1;");
 
-        // --- TOP: Info & Table Selection ---
         HBox topBar = new HBox(15);
         topBar.setAlignment(Pos.CENTER_LEFT);
-        topBar.setPadding(new Insets(10));
-        topBar.setStyle("-fx-background-color: #ddd;");
+        topBar.setPadding(new Insets(10, 20, 10, 20));
+        topBar.setStyle("-fx-background-color: #2c3e50; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.2), 5, 0, 0, 2);");
 
-        Label userLabel = new Label("Ospătar: " + currentUser.getUsername());
-        userLabel.setStyle("-fx-font-weight: bold;");
+        Label userLabel = new Label("👤 " + currentUser.getUsername());
+        userLabel.setTextFill(Color.WHITE);
+        userLabel.setFont(Font.font("Segoe UI", FontWeight.BOLD, 14));
+
+        Label tableLabel = new Label(" | Masa:");
+        tableLabel.setTextFill(Color.WHITE); // O facem albă direct aici, curat
 
         ComboBox<Integer> tableSelector = new ComboBox<>();
         for(int i=1; i<=10; i++) tableSelector.getItems().add(i);
         tableSelector.setValue(1);
-        tableSelector.setOnAction(e -> selectedTable = tableSelector.getValue());
+        tableSelector.setStyle("-fx-font-size: 14px;");
 
         Button btnLogout = new Button("Logout");
+        btnLogout.setStyle("-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-cursor: hand;");
         btnLogout.setOnAction(e -> app.showLogin());
 
-        // Tab pentru istoric
         Button btnHistory = new Button("Istoricul Meu");
+        btnHistory.setStyle("-fx-background-color: #3498db; -fx-text-fill: white; -fx-cursor: hand;");
         btnHistory.setOnAction(e -> showMyHistory());
 
-        topBar.getChildren().addAll(userLabel, new Separator(), new Label("Masa:"), tableSelector, new Region(), btnLogout, btnHistory);
-        HBox.setHgrow(topBar.getChildren().get(4), Priority.ALWAYS);
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        topBar.getChildren().addAll(userLabel, tableLabel, tableSelector, spacer, btnHistory, btnLogout);
+
         root.setTop(topBar);
 
-        // --- CENTER: Product List ---
         TableView<Product> productTable = new TableView<>();
-        List<Product> products = productRepository.findAll();
+        productTable.setStyle("-fx-font-size: 14px;");
 
         TableColumn<Product, String> nameCol = new TableColumn<>("Produs");
         nameCol.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().getName()));
 
-        TableColumn<Product, String> priceCol = new TableColumn<>("Preț");
+        TableColumn<Product, String> priceCol = new TableColumn<>("Pret");
         priceCol.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().getPrice() + " RON"));
+        priceCol.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: bold; -fx-text-fill: #2980b9;");
 
         productTable.getColumns().addAll(nameCol, priceCol);
-        productTable.setItems(FXCollections.observableArrayList(products));
+        productTable.setItems(FXCollections.observableArrayList(productRepository.findAll()));
         productTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
 
-        // Dublu click adauga in cos
         productTable.setRowFactory(tv -> {
             TableRow<Product> row = new TableRow<>();
             row.setOnMouseClicked(event -> {
-                if (event.getClickCount() == 2 && (! row.isEmpty()) ) {
-                    addToCart(row.getItem());
-                }
+                if (event.getClickCount() == 2 && (!row.isEmpty())) addToCart(row.getItem());
             });
             return row;
         });
 
-        root.setCenter(productTable);
+        VBox centerBox = new VBox(productTable);
+        centerBox.setPadding(new Insets(15));
+        VBox.setVgrow(productTable, Priority.ALWAYS);
+        root.setCenter(centerBox);
 
-        // --- RIGHT: Cart & Totals ---
-        VBox rightPane = new VBox(10);
-        rightPane.setPrefWidth(320); // Putin mai lat pentru butoane
-        rightPane.setPadding(new Insets(10));
-        rightPane.setStyle("-fx-background-color: #f8f9fa; -fx-border-color: #ccc;");
+        VBox rightPane = new VBox(15);
+        rightPane.setPrefWidth(350);
+        rightPane.setPadding(new Insets(15));
+        rightPane.setStyle("-fx-background-color: white; -fx-border-color: #bdc3c7; -fx-border-width: 0 0 0 1;");
 
-        Label cartTitle = new Label("Comanda Curentă");
-        cartTitle.setFont(Font.font("Arial", FontWeight.BOLD, 14));
+        Label cartTitle = new Label("Comanda Curenta");
+        cartTitle.setFont(Font.font("Segoe UI", FontWeight.BOLD, 18));
+        cartTitle.setTextFill(Color.web("#2c3e50"));
 
-        // Initializam ListView
         cartListView = new ListView<>();
+        cartListView.setStyle("-fx-font-family: 'Consolas'; -fx-font-size: 13px;");
+        VBox.setVgrow(cartListView, Priority.ALWAYS);
 
-        // --- BUTOANE GESTIUNE COS ---
+        totalLabel = new Label("TOTAL: 0.00 RON");
+        totalLabel.setFont(Font.font("Segoe UI", FontWeight.BOLD, 22));
+        totalLabel.setTextFill(Color.web("#e67e22"));
+        totalLabel.setMaxWidth(Double.MAX_VALUE);
+        totalLabel.setAlignment(Pos.CENTER_RIGHT);
 
-        // 1. Buton Golire Totala
-        Button btnClear = new Button("Golește Tot");
-        btnClear.setOnAction(e -> {
-            currentCart.clear();
-            refreshCartUI();
-        });
+        Button btnRemove = new Button("Sterge Produs");
+        btnRemove.setStyle("-fx-background-color: #f39c12; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
+        btnRemove.setMaxWidth(Double.MAX_VALUE);
+        btnRemove.setOnAction(e -> removeSelectedItem());
 
-        // 2. Buton Eliminare Produs Selectat (NOU)
-        Button btnRemoveItem = new Button("Elimină Produs");
-        btnRemoveItem.setStyle("-fx-background-color: #ffc107;"); // Galben/Portocaliu de avertisment
-        btnRemoveItem.setOnAction(e -> removeSelectedItem());
+        Button btnClear = new Button("Goleste Tot");
+        btnClear.setStyle("-fx-background-color: #95a5a6; -fx-text-fill: white; -fx-cursor: hand;");
+        btnClear.setMaxWidth(Double.MAX_VALUE);
+        btnClear.setOnAction(e -> { currentCart.clear(); refreshCartUI(); });
 
-        // Le punem unul langa altul
-        HBox cartActions = new HBox(10, btnRemoveItem, btnClear);
-        cartActions.setAlignment(Pos.CENTER);
+        HBox actions = new HBox(10, btnRemove, btnClear);
+        HBox.setHgrow(btnRemove, Priority.ALWAYS);
+        HBox.setHgrow(btnClear, Priority.ALWAYS);
 
-        Button btnSend = new Button("TRIMITE COMANDA");
-        btnSend.setStyle("-fx-background-color: #28a745; -fx-text-fill: white; -fx-font-weight: bold;");
+        Button btnSend = new Button("✅ TRIMITE COMANDA");
+        btnSend.setStyle("-fx-background-color: #27ae60; -fx-text-fill: white; -fx-font-size: 18px; -fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 15;");
         btnSend.setMaxWidth(Double.MAX_VALUE);
         btnSend.setOnAction(e -> finalizeOrder());
 
-        totalLabel = new Label("TOTAL: 0.00 RON");
-        totalLabel.setFont(Font.font("Arial", FontWeight.BOLD, 16));
-
-        rightPane.getChildren().addAll(cartTitle, cartListView, totalLabel, cartActions, new Separator(), btnSend);
+        rightPane.getChildren().addAll(cartTitle, cartListView, totalLabel, new Separator(), actions, btnSend);
         root.setRight(rightPane);
 
         return root;
     }
 
-    // --- METODE LOGICE ---
-
     private void addToCart(Product p) {
-        // Adaugam o noua linie in cos
         currentCart.add(new OrderItem(p, 1));
         refreshCartUI();
     }
 
-    // NOU: Metoda pentru stergerea unui singur produs
     private void removeSelectedItem() {
-        int selectedIndex = cartListView.getSelectionModel().getSelectedIndex();
-
-        if (selectedIndex < 0) {
-            new Alert(Alert.AlertType.WARNING, "Selectează un produs din listă pentru a-l șterge!").show();
-            return;
-        }
-
-        // Verificam daca indexul selectat apartine produselor manuale sau reducerilor automate
-        // Reducerile sunt afisate DUPA produsele din currentCart
-        if (selectedIndex >= currentCart.size()) {
-            new Alert(Alert.AlertType.WARNING, "Nu poți șterge reducerile automate!\nAcestea se recalculează singure.").show();
-            return;
-        }
-
-        // Stergem produsul din lista de date
-        currentCart.remove(selectedIndex);
-
-        // Reimprospatam interfata (se vor recalcula si reducerile)
+        int idx = cartListView.getSelectionModel().getSelectedIndex();
+        if (idx < 0) { new Alert(Alert.AlertType.WARNING, "Selecteaza un produs!").show(); return; }
+        if (idx >= currentCart.size()) { new Alert(Alert.AlertType.WARNING, "Nu poti șterge reducerile!").show(); return; }
+        currentCart.remove(idx);
         refreshCartUI();
     }
 
     private void refreshCartUI() {
         cartListView.getItems().clear();
         float subtotal = 0;
-
-        // 1. Adaugam produsele fizice in lista vizuala
         for (OrderItem item : currentCart) {
-            cartListView.getItems().add(item.toString());
+            cartListView.getItems().add(String.format("%-20s ... %6.2f", item.getProduct().getName(), item.getLineTotal()));
             subtotal += item.getLineTotal();
         }
-
-        // 2. Calculam si afisam reducerile (OfferService)
         List<OrderItem> discounts = offerService.calculateDiscounts(new ArrayList<>(currentCart));
         for (OrderItem d : discounts) {
-            cartListView.getItems().add(d.toString()); // Apare ca text in lista
-            subtotal += d.getLineTotal(); // Scade din total
+            cartListView.getItems().add("   " + d.toString());
+            subtotal += d.getLineTotal();
         }
-
         totalLabel.setText(String.format("TOTAL: %.2f RON", subtotal));
     }
 
     private void finalizeOrder() {
         if (currentCart.isEmpty()) return;
-
         RestaurantOrder order = new RestaurantOrder(selectedTable, currentUser);
-
-        // Adaugam produsele fizice
-        for (OrderItem item : currentCart) {
-            order.addItem(item);
-        }
-
-        // Adaugam reducerile ca linii persistente in DB
+        for (OrderItem item : currentCart) order.addItem(item);
         List<OrderItem> discounts = offerService.calculateDiscounts(new ArrayList<>(currentCart));
         float total = 0;
         for (OrderItem item : currentCart) total += item.getLineTotal();
-
-        for (OrderItem d : discounts) {
-            order.addItem(d);
-            total += d.getLineTotal();
-        }
-
+        for (OrderItem d : discounts) { order.addItem(d); total += d.getLineTotal(); }
         order.setFinalTotal(total);
         orderRepository.save(order);
-
-        new Alert(Alert.AlertType.INFORMATION, "Comandă trimisă la bucătărie!").show();
+        new Alert(Alert.AlertType.INFORMATION, "Comanda trimisa!").show();
         currentCart.clear();
         refreshCartUI();
     }
 
     private void showMyHistory() {
-        Stage historyStage = new Stage();
-        TableView<RestaurantOrder> table = new TableView<>();
+        Stage s = new Stage();
+        TableView<RestaurantOrder> t = new TableView<>();
+        List<RestaurantOrder> l = orderRepository.findByUser(currentUser);
 
-        List<RestaurantOrder> myOrders = orderRepository.findByUser(currentUser);
+        TableColumn<RestaurantOrder, String> c1 = new TableColumn<>("Data");
+        c1.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().getOrderTime().toString()));
+        TableColumn<RestaurantOrder, String> c2 = new TableColumn<>("Produse");
+        c2.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().getProductsSummary()));
+        c2.setPrefWidth(300);
+        TableColumn<RestaurantOrder, String> c3 = new TableColumn<>("Total");
+        c3.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(String.format("%.2f", c.getValue().getFinalTotal())));
 
-        // Col 1: ID
-        TableColumn<RestaurantOrder, String> idCol = new TableColumn<>("ID");
-        idCol.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(String.valueOf(c.getValue().getId())));
-        idCol.setPrefWidth(50);
-
-        // Col 2: Data
-        TableColumn<RestaurantOrder, String> dateCol = new TableColumn<>("Data");
-        dateCol.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(
-                c.getValue().getOrderTime().format(java.time.format.DateTimeFormatter.ofPattern("dd-MM HH:mm"))
-        ));
-
-        // --- COL 3: PRODUSE (NOU) ---
-        TableColumn<RestaurantOrder, String> productsCol = new TableColumn<>("Produse Comandate");
-        productsCol.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().getProductsSummary()));
-        productsCol.setPrefWidth(300); // O facem mai lată să încapă textul
-        // ----------------------------
-
-        // Col 4: Total
-        TableColumn<RestaurantOrder, String> totalCol = new TableColumn<>("Total");
-        totalCol.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(String.format("%.2f RON", c.getValue().getFinalTotal())));
-
-        table.getColumns().addAll(idCol, dateCol, productsCol, totalCol);
-        table.setItems(FXCollections.observableArrayList(myOrders));
-
-        Scene scene = new Scene(table, 700, 500); // Am mărit puțin fereastra
-        historyStage.setTitle("Istoricul Meu");
-        historyStage.setScene(scene);
-        historyStage.show();
+        t.getColumns().addAll(c1, c2, c3);
+        t.setItems(FXCollections.observableArrayList(l));
+        Scene sc = new Scene(t, 600, 400);
+        s.setTitle("Istoric Personal"); s.setScene(sc); s.show();
     }
 }
